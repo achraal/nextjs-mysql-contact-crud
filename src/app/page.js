@@ -1,65 +1,104 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
 
 export default function Home() {
+  const [contacts, setContacts] = useState([]);
+  const [form, setForm] = useState({ nom: "", tel: "", email: "" });
+  const [editId, setEditId] = useState(null); // Pour suivre le contact à modifier 
+
+  const loadData = async () => {
+    const res = await fetch("/api/contact"); 
+    const data = await res.json(); 
+    setContacts(data); 
+  };
+
+  useEffect(() => {
+    loadData(); 
+  }, []);
+
+  const handleSubmit = async () => {
+    if (editId) {
+      // Logique pour la modification (PUT) 
+      await fetch(`/api/contact/${editId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      setEditId(null);
+    } else {
+      // Logique pour l'ajout (POST) 
+      await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+    }
+
+    setForm({ nom: "", tel: "", email: "" }); 
+    loadData(); 
+  };
+
+  // Remplit le formulaire avec les données existantes pour modification
+  const prepareEdit = (contact) => {
+    setForm({ nom: contact.nom, tel: contact.tel, email: contact.email });
+    setEditId(contact.id);
+  };
+
+  const deleteContact = async (id) => {
+    await fetch(`/api/contact/${id}`, { method: "DELETE" }); 
+    loadData(); 
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div>
+      <h2>Gestion Contacts</h2>
+      {/* Formulaire */}
+      <input placeholder="Nom" className="form-control mb-2"
+        value={form.nom}
+        onChange={(e) => setForm({ ...form, nom: e.target.value })}
+      />
+      <input placeholder="Tel" className="form-control mb-2"
+        value={form.tel}
+        onChange={(e) => setForm({ ...form, tel: e.target.value })} 
+      />
+      <input placeholder="Email" className="form-control mb-2"
+        value={form.email}
+        onChange={(e) => setForm({ ...form, email: e.target.value })} 
+      />
+
+      <button className={`btn ${editId ? 'btn-warning' : 'btn-primary'}`} onClick={handleSubmit}>
+        {editId ? "Modifier" : "Ajouter"} 
+      </button>
+      
+      {editId && <button className="btn btn-secondary ms-2" onClick={() => {setEditId(null); setForm({nom:"", tel:"", email:""})}}>Annuler</button>}
+
+      <hr />
+
+      {/* Tableau des contacts */}
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Nom</th><th>Tel</th><th>Email</th><th>Actions</th> 
+          </tr>
+        </thead>
+        <tbody>
+          {contacts.map((c) => (
+            <tr key={c.id}>
+              <td>{c.nom}</td> 
+              <td>{c.tel}</td> 
+              <td>{c.email}</td> 
+              <td>
+                <button className="btn btn-info btn-sm me-2" onClick={() => prepareEdit(c)}>
+                  Modifier
+                </button>
+                <button className="btn btn-danger btn-sm" onClick={() => deleteContact(c.id)}>
+                  Supprimer 
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
